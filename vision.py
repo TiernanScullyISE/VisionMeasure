@@ -1,4 +1,4 @@
-"""Detect the calibration sheet and rectify its measurement plane."""
+"""Calibrate the sheet and measure flat objects using the rectified image."""
 
 import cv2
 import numpy as np
@@ -13,6 +13,8 @@ from calibration import (
 )
 
 OVERLAY_COLOUR = (0, 110, 255)  # Orange in BGR.
+ACCEPTED_CONTOUR_COLOUR = (45, 145, 30)  # Green in BGR.
+MIN_CONTOUR_AREA_MM2 = 10
 
 
 def detect_reference(image):
@@ -76,3 +78,93 @@ def rectify_plane(image):
         "detected_ids": detected_ids,
         "pixels_per_mm": PIXELS_PER_MM,
     }
+
+
+def measure_objects(image):
+    """Measure dark objects in a calibrated BGR image and return the eight pipeline images."""
+    calibration = rectify_plane(image)
+    region = calibration["measurement_region"]
+    pixels_per_mm = calibration["pixels_per_mm"]
+
+    greyscale = cv2.cvtColor(region, cv2.COLOR_BGR2GRAY)
+    gaussian_kernel = (5, 5)
+    blurred = cv2.GaussianBlur(greyscale, gaussian_kernel, 0)
+    otsu_threshold, mask = cv2.threshold(blurred, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    min_contour_area_px2 = MIN_CONTOUR_AREA_MM2 * pixels_per_mm**2
+    crop_height, crop_width = mask.shape
+    contour_preview = region.copy()
+    kept_contours = []
+    border_touching_count = 0
+    for contour in contours:
+        if cv2.contourArea(contour) < min_contour_area_px2:
+            continue
+        x, y, width, height = cv2.boundingRect(contour)
+        if x == 0 or y == 0 or x + width == crop_width or y + height == crop_height:
+            border_touching_count += 1
+            cv2.drawContours(contour_preview, [contour], -1, OVERLAY_COLOUR, 2)
+            continue
+
+        # Use the contour's topmost, then leftmost boundary point for stable IDs.
+        points = contour[:, 0]
+        top_x = points[points[:, 1] == y, 0].min()
+        kept_contours.append((y, top_x, contour))
+        cv2.drawContours(contour_preview, [contour], -1, ACCEPTED_CONTOUR_COLOUR, 2)
+
+    annotated = region.copy()
+    measurements = []
+    kept_contours.sort(key=lambda entry: (entry[0], entry[1]))
+    for object_id, (_, _, contour) in enumerate(kept_contours, start=1):
+        rectangle = cv2.minAreaRect(contour)
+        length_px, width_px = sorted(rectangle[1], reverse=True)
+        length_mm = length_px / pixels_per_mm
+        width_mm = width_px / pixels_per_mm
+        measurements.append({
+            "id": object_id,
+            "length_px": length_px,
+            "width_px": width_px,
+            "length_mm": length_mm,
+            "width_mm": width_mm,
+        })
+        label = f"{object_id} | {length_mm:.1f} x {width_mm:.1f} mm"
+        draw_measurement(annotated, cv2.boxPoints(rectangle), label)
+
+    return {
+        "images": {
+            "original": image,
+            "marker_detection": calibration["marker_preview"],
+            "perspective_correction": calibration["rectified_preview"],
+            "greyscale": greyscale,
+            "filtering": blurred,
+            "segmentation": mask,
+            "contours": contour_preview,
+            "measurement": annotated,
+        },
+        "objects": measurements,
+        "detected_ids": calibration["detected_ids"],
+        "pixels_per_mm": pixels_per_mm,
+        "gaussian_kernel": gaussian_kernel,
+        "otsu_threshold": otsu_threshold,
+        "min_contour_area_mm2": MIN_CONTOUR_AREA_MM2,
+        "min_contour_area_px2": min_contour_area_px2,
+        "border_touching_count": border_touching_count,
+    }
+
+
+def draw_measurement(image, box, label):
+    """Draw an oriented box and keep its dimension label within the crop."""
+    corners = np.rint(box).astype(np.int32)
+    cv2.polylines(image, [corners], True, OVERLAY_COLOUR, 2, cv2.LINE_AA)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.6
+    thickness = 1
+    (text_width, text_height), baseline = cv2.getTextSize(label, font, font_scale, thickness)
+    padding = 4
+    label_width = text_width + 2 * padding
+    label_height = text_height + baseline + 2 * padding
+    left = max(0, min(int(corners[:, 0].min()), image.shape[1] - label_width))
+    top = max(0, int(corners[:, 1].min()) - label_height - padding)
+    cv2.rectangle(image, (left, top), (left + label_width - 1, top + label_height - 1), (255, 255, 255), -1)
+    origin = (left + padding, top + padding + text_height)
+    cv2.putText(image, label, origin, font, font_scale, (20, 33, 45), thickness, cv2.LINE_AA)

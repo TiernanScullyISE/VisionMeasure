@@ -1,6 +1,6 @@
 # VisionMeasure
 
-VisionMeasure is a local web application for estimating the length and width of flat objects from one photograph. The current build serves the responsive home page. Photo upload and measurement are in development.
+VisionMeasure is a local web application for estimating the length and width of flat objects from one photograph. The Python pipeline now calibrates an image and measures objects. Photo upload from the responsive home page is in development.
 
 ## Set up on Windows
 
@@ -45,3 +45,12 @@ Print at **100% (Actual size)** on A4 with fit to page turned off. With a ruler,
 OpenCV reads the black-and-white pattern inside each ArUco marker to identify it and determine its orientation. The code selects one outer corner per marker, in order from the top left clockwise around the sheet. The decoded orientation keeps those corner choices consistent when the photo is rotated. [OpenCV marker detection](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html)
 
 Four non-collinear point pairs define a planar perspective transform (homography). In `vision.py`, these pairs link the observed corners to `(0, 0)`, `(900, 0)`, `(900, 1200)` and `(0, 1200)` in the top-down image, at **5 px/mm**. The output is 901 × 1201 pixels so both endpoints are included. Slicing rows `[125:1075]` and columns `[125:775]` produces a clean measurement region 650 pixels wide and 950 pixels tall. The transform corrects perspective on the sheet plane. Lens distortion and height above the sheet can still affect estimates. [OpenCV geometric image transformations](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html)
+
+### Object measurement
+
+Call `measure_objects(image)` in `vision.py` with a decoded BGR image of the sheet. It returns the eight pipeline images in order, measurements in pixels and millimetres, and the parameters used in the run.
+
+1. **Greyscale and filtering.** Convert the calibrated crop to one intensity channel. A 5 × 5 Gaussian filter smooths it by averaging neighbouring pixels with more weight near the centre.
+2. **Segmentation.** Otsu chooses one threshold for the crop by minimising the intensity variation within the two resulting classes. Inverting the threshold output makes dark objects white in the mask. [OpenCV thresholding](https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html)
+3. **Contours.** Trace outer boundaries so a washer's hole adds no contour. Filter regions below 10 mm² (250 px²). Mark remaining regions that touch the crop edge in orange and exclude them from measurement. Kept contours appear in green. Touching objects may merge. [OpenCV contour operations](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
+4. **Measurement.** Fit a minimum-area rectangle around each retained contour. The rectangle can rotate to follow the object. Its longer and shorter sides give the length and width. Divide each side in pixels by 5 px/mm, and round only when displaying the values. [OpenCV rotated rectangles](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
