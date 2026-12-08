@@ -36,6 +36,7 @@ body {
 }
 
 .view-tabs {
+    flex-wrap: wrap;
     gap: 0.35rem;
 }
 
@@ -440,6 +441,38 @@ td:first-child {
     text-align: left;
 }
 
+.evaluation-timing {
+    margin-top: 1.15rem;
+}
+
+.evaluation-errors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.evaluation-attempts {
+    margin-top: 1.25rem;
+}
+
+.table-scroll-hint {
+    display: none;
+}
+
+.table-scroll {
+    overflow-x: auto;
+    margin-top: 0.6rem;
+}
+
+.table-scroll table {
+    min-width: 46rem;
+}
+
+.table-scroll th:nth-child(2),
+.table-scroll td:nth-child(2),
+.table-scroll th:last-child,
+.table-scroll td:last-child {
+    text-align: left;
+}
+
 @media (max-width: 62rem) {
     .result-detail {
         grid-template-columns: minmax(0, 1fr);
@@ -455,6 +488,10 @@ td:first-child {
     .brand {
         min-height: 3.75rem;
     }
+
+    .table-scroll-hint {
+        display: block;
+    }
 }
 
 @media (max-width: 36rem) {
@@ -464,6 +501,11 @@ td:first-child {
 
     .stage-nav {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .view-tabs button {
+        padding-inline: 0.55rem;
+        font-size: 0.9rem;
     }
 
     .stage-frame img {

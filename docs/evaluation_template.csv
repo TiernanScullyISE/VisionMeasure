@@ -1,0 +1,1 @@
+photo_id,layout,viewpoint,lighting,expected_count,detected_count,calibration_success,cv_time_ms,browser_time_ms,task_completed,retake_number,error_recovery,object_id,detected_object_id,ground_truth_length_mm,ground_truth_width_mm,estimated_length_mm,estimated_width_mm,notes

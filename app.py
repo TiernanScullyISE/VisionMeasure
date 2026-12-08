@@ -1,3 +1,4 @@
+import csv
 from base64 import b64encode
 from hashlib import sha256
 from pathlib import Path
@@ -12,6 +13,7 @@ from pillow_heif import register_heif_opener
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from calibration import MEASUREMENT_INSET_MM
+from evaluation import load_evaluation
 from vision import measure_objects
 
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
@@ -25,12 +27,21 @@ register_heif_opener(thumbnails=False, depth_images=False, aux_images=False)
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 app.config["LOCAL_PHOTO_DIRECTORY"] = Path(__file__).with_name("local-photos")
+app.config["EVALUATION_CSV"] = Path(__file__).parent / "docs" / "evaluation_results.csv"
 
 
 @app.get("/")
 def home():
-    """Render the upload form and measurement results area."""
-    return render_template("index.html")
+    """Render the app and any recorded physical evaluation results."""
+    evaluation = None
+    evaluation_error = None
+    try:
+        evaluation = load_evaluation(app.config["EVALUATION_CSV"])
+    except (OSError, UnicodeError, csv.Error):
+        evaluation_error = "Could not read the evaluation results. Save them as a UTF-8 comma-delimited CSV."
+    except ValueError as error:
+        evaluation_error = str(error)
+    return render_template("index.html", evaluation=evaluation, evaluation_error=evaluation_error)
 
 
 def decode_photo(stream):

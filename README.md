@@ -50,15 +50,16 @@ Place separate, flat, dark objects in the centre of the sheet. Use even light an
 
 The app saves the original bytes of each readable upload in the Git-ignored `local-photos/` folder, including photos that fail calibration. Filenames use the SHA-256 hash of the file contents, so uploading the exact same bytes again uses the existing copy. Reset clears the browser results.
 
-### Phone demo on a private network
+### Live demo on a private network
 
-Connect the phone and laptop to the same trusted private network. From the repository folder in PowerShell, run:
+Connect the server laptop and the instructor's laptop or phone to the same trusted private network. Run `ipconfig` on the server laptop and find its Wi-Fi IPv4 address. From the repository folder in PowerShell, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m flask --app app run --host 0.0.0.0 --no-debug --no-debugger --no-reload
+$wifiAddress = Read-Host "Server laptop's Wi-Fi IPv4 address"
+.\.venv\Scripts\python.exe -m flask --app app run --host $wifiAddress --no-debug --no-debugger --no-reload
 ```
 
-Run `ipconfig` in a second terminal and find the laptop’s Wi-Fi IPv4 address. Open `http://<laptop-ipv4>:5000` in the phone browser. The Measure page should load. Try the synthetic sample first, then a photo from the phone. If the network isolates devices, use a trusted hotspot or demo on the laptop at `http://127.0.0.1:5000`.
+On the other device, open `http://<server-wifi-ipv4>:5000`. The Measure page should load. Upload a photo and open **Inspect CV pipeline**. If the venue network isolates devices, use a trusted hotspot and check the laptop's new IPv4 address.
 
 ## Marker detection and perspective correction
 
@@ -74,3 +75,7 @@ Call `measure_objects(image)` in `vision.py` with a decoded BGR image of the she
 2. **Segmentation.** Otsu chooses one threshold for the crop by minimising the intensity variation within the two resulting classes. Inverting the threshold output makes dark objects white in the mask. [OpenCV thresholding](https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html)
 3. **Contours.** Trace outer boundaries so a washer's hole adds no contour. Filter regions below 10 mm² (250 px²). Mark remaining regions that touch the crop edge in orange and exclude them from measurement. Kept contours appear in green. Touching objects may merge. [OpenCV contour operations](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
 4. **Measurement.** Fit a minimum-area rectangle around each retained contour. The rectangle can rotate to follow the object. Its longer and shorter sides give the length and width. Divide each side in pixels by 5 px/mm, and round only when displaying the values. [OpenCV rotated rectangles](https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html)
+
+## Evaluation
+
+Record physical trials using the [CSV template](docs/evaluation_template.csv). Save them as `docs/evaluation_results.csv` and reload the app to view the **Evaluation** tab.

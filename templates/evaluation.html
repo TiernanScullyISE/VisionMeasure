@@ -1,0 +1,79 @@
+{% macro number_or_dash(value, precision) -%}
+    {{ ('%.*f' | format(precision, value)) if value is not none else '—' }}
+{%- endmacro %}
+
+{% macro rate(successes, attempts) -%}
+    {{ successes }} / {{ attempts }} ({{ '%.1f' | format(100 * successes / attempts) }}%)
+{%- endmacro %}
+
+<section id="evaluation-view" role="tabpanel" aria-labelledby="evaluation-tab" hidden>
+    <div class="pipeline-overview">
+        <h1>Evaluation</h1>
+        <p class="muted">Ruler-checked dimensions and upload timings from physical trials.</p>
+    </div>
+
+    {% if evaluation_error %}
+        <section class="panel" aria-labelledby="evaluation-error-heading">
+            <h2 id="evaluation-error-heading">Evaluation file needs attention</h2>
+            <p class="status-message error">{{ evaluation_error }}</p>
+        </section>
+    {% elif not evaluation %}
+        <section class="panel" aria-labelledby="evaluation-empty-heading">
+            <h2 id="evaluation-empty-heading">No measured results yet</h2>
+            <p class="status-message">Print the sheet at actual size, measure your objects with a ruler, and record each capture attempt, including failures.</p>
+            <p class="status-message">Save recorded trials as <code>docs/evaluation_results.csv</code> and reload this page to view the results.</p>
+        </section>
+    {% else %}
+        {% set total = evaluation.attempts | length %}
+        <section class="panel" aria-labelledby="evaluation-summary-heading">
+            <h2 id="evaluation-summary-heading">Recorded results</h2>
+            <dl class="result-summary">
+                <div><dt>Calibration success</dt><dd>{{ rate(evaluation.calibration_successes, total) }}</dd></div>
+                <div><dt>Correct object count</dt><dd>{{ rate(evaluation.count_successes, total) }}</dd></div>
+                <div><dt>Tasks completed</dt><dd>{{ rate(evaluation.tasks_completed, total) }}</dd></div>
+            </dl>
+            <p class="status-message">{{ total }} capture {{ 'attempt' if total == 1 else 'attempts' }} · {{ evaluation.retake_attempts }} {{ 'retake' if evaluation.retake_attempts == 1 else 'retakes' }} · {{ evaluation.matched_objects }} matched {{ 'object' if evaluation.matched_objects == 1 else 'objects' }}</p>
+            <dl class="result-summary evaluation-errors">
+                <div><dt>Mean absolute length error (mm)</dt><dd>{{ number_or_dash(evaluation.length_mae_mm, 2) }}</dd></div>
+                <div><dt>Mean absolute width error (mm)</dt><dd>{{ number_or_dash(evaluation.width_mae_mm, 2) }}</dd></div>
+            </dl>
+            <table class="evaluation-timing">
+                <caption>Timing of recorded responses</caption>
+                <thead><tr><th scope="col">Timing</th><th scope="col">n</th><th scope="col">Median (ms)</th><th scope="col">95th percentile (ms)</th></tr></thead>
+                <tbody>
+                    {% for label, latency in [('CV processing', evaluation.cv_latency), ('Upload to results', evaluation.browser_latency)] %}
+                        <tr><th scope="row">{{ label }}</th><td>{{ latency.n }}</td><td>{{ number_or_dash(latency.median, 1) }}</td><td>{{ number_or_dash(latency.p95, 1) }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p class="status-message muted">The 95th percentile is shown once at least 20 timings are recorded for that measure.</p>
+        </section>
+
+        <section class="panel evaluation-attempts" aria-labelledby="evaluation-attempts-heading">
+            <h2 id="evaluation-attempts-heading">Capture attempts</h2>
+            <p class="muted table-scroll-hint">Scroll the table for counts, timings and recovery.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Capture attempt details">
+                <table>
+                    <thead>
+                        <tr><th scope="col">Photo</th><th scope="col">Condition</th><th scope="col">Calibration</th><th scope="col">Count</th><th scope="col">CV (ms)</th><th scope="col">Upload (ms)</th><th scope="col">Task complete</th><th scope="col">Retake</th><th scope="col">Recovery</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for attempt in evaluation.attempts %}
+                            <tr>
+                                <th scope="row">{{ attempt.photo_id }}</th>
+                                <td>{{ [attempt.layout, attempt.viewpoint, attempt.lighting] | reject('equalto', '') | join(' / ') }}</td>
+                                <td>{{ 'Passed' if attempt.calibrated else 'Failed' }}</td>
+                                <td>{{ attempt.detected_count if attempt.calibrated else '—' }} / {{ attempt.expected_count }}</td>
+                                <td>{{ number_or_dash(attempt.cv_time_ms, 1) }}</td>
+                                <td>{{ number_or_dash(attempt.browser_time_ms, 1) }}</td>
+                                <td>{{ 'Yes' if attempt.task_completed else 'No' }}</td>
+                                <td>{{ attempt.retake_number }}</td>
+                                <td>{{ attempt.error_recovery or '—' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+</section>

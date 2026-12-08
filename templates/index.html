@@ -17,6 +17,7 @@
             <div class="view-tabs" role="tablist" aria-label="VisionMeasure views">
                 <button type="button" id="measure-tab" role="tab" aria-controls="measure-view" aria-selected="true">Measure</button>
                 <button type="button" id="pipeline-tab" role="tab" aria-controls="pipeline-view" aria-selected="false" tabindex="-1">CV Pipeline</button>
+                <button type="button" id="evaluation-tab" role="tab" aria-controls="evaluation-view" aria-selected="false" tabindex="-1">Evaluation</button>
             </div>
         </div>
     </header>
@@ -134,6 +135,7 @@
                 </section>
             </div>
         </section>
+        {% include 'evaluation.html' %}
     </main>
 </body>
 </html>
