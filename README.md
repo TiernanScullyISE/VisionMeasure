@@ -24,6 +24,8 @@ Start the app from the repository folder:
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Select **Try synthetic sample** for a quick laptop demo, or choose your own photograph and select **Measure photo**. Use **Reset** to clear the current result. Press `Ctrl+C` in the terminal to stop the server.
 
+After measuring, select **Inspect CV pipeline**. Choose any of the eight stages or use **Previous** and **Next** to step through them. Compare the original with the rectified or annotated image, then use **Measurement** to see how the first object's actual pixel dimensions were converted to millimetres.
+
 Run the automated tests from the same folder:
 
 ```powershell

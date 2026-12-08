@@ -11,11 +11,13 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from calibration import MEASUREMENT_INSET_MM
 from vision import measure_objects
 
 MAX_UPLOAD_BYTES = 16 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_SIDE = 2000
+MAX_PREVIEW_SIDE = 1200
 PHOTO_FORMATS = ("JPEG", "PNG", "WEBP", "HEIF")
 PHOTO_SUFFIX = {"JPEG": ".jpeg", "MPO": ".jpeg", "PNG": ".png", "WEBP": ".webp", "HEIF": ".heic"}
 
@@ -76,6 +78,24 @@ def archive_photo(stream, photo_format):
         staged_path.unlink(missing_ok=True)
 
 
+def encode_preview(image, *, lossless=False):
+    """Encode a browser preview without altering the pixels used for measurement."""
+    if lossless:
+        extension, media_type, options = ".png", "image/png", []
+    else:
+        extension, media_type, options = ".jpg", "image/jpeg", [cv2.IMWRITE_JPEG_QUALITY, 88]
+        height, width = image.shape[:2]
+        if max(width, height) > MAX_PREVIEW_SIDE:
+            factor = MAX_PREVIEW_SIDE / max(width, height)
+            size = (max(1, round(width * factor)), max(1, round(height * factor)))
+            image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+
+    encoded, buffer = cv2.imencode(extension, image, options)
+    if not encoded:
+        raise ValueError("Preview encoding failed.")
+    return f"data:{media_type};base64," + b64encode(buffer.tobytes()).decode("ascii")
+
+
 def error_response(code, message, status):
     return jsonify(error={"code": code, "message": message}), status
 
@@ -113,9 +133,17 @@ def measure():
         return error_response("calibration_failed", message, 422)
     cv_time_ms = (perf_counter() - started) * 1000
 
-    encoded, png = cv2.imencode(".png", result["images"]["measurement"])
-    if not encoded:
-        return error_response("preview_failed", "The annotated image could not be prepared. Try again.", 500)
+    images = result["images"]
+    try:
+        annotated = encode_preview(images["measurement"], lossless=True)
+        # The Measure result and the final explorer stage share the annotated image.
+        previews = {
+            stage: encode_preview(stage_image, lossless=stage == "segmentation")
+            for stage, stage_image in images.items()
+            if stage != "measurement"
+        }
+    except (ValueError, cv2.error):
+        return error_response("preview_failed", "The measurement images could not be prepared. Try again.", 500)
 
     return jsonify(
         calibration_status="calibrated",
@@ -125,7 +153,18 @@ def measure():
         objects=result["objects"],
         border_touching_count=result["border_touching_count"],
         cv_time_ms=cv_time_ms,
-        annotated_image="data:image/png;base64," + b64encode(png.tobytes()).decode("ascii"),
+        annotated_image=annotated,
+        pipeline={
+            "previews": previews,
+            "original_size_px": images["original"].shape[:2][::-1],
+            "rectified_size_px": images["perspective_correction"].shape[:2][::-1],
+            "region_size_px": images["greyscale"].shape[:2][::-1],
+            "crop_inset_mm": MEASUREMENT_INSET_MM,
+            "gaussian_kernel": result["gaussian_kernel"],
+            "otsu_threshold": result["otsu_threshold"],
+            "min_contour_area_mm2": result["min_contour_area_mm2"],
+            "min_contour_area_px2": result["min_contour_area_px2"],
+        },
     )
 
 

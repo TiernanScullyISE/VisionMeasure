@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from app import MAX_UPLOAD_BYTES, app, decode_photo
+from app import MAX_PREVIEW_SIDE, MAX_UPLOAD_BYTES, app, decode_photo
 from make_sheet import build_sheet
+from vision import measure_objects
 
 
 @pytest.fixture(autouse=True)
@@ -37,6 +38,7 @@ def test_home_page_loads():
     assert b"<title>VisionMeasure</title>" in response.data
     assert b'/static/style.css"' in response.data
     assert b'/static/app.js"' in response.data
+    assert b'id="pipeline-view"' in response.data
     assert b'Try synthetic sample' in response.data
 
 
@@ -79,6 +81,38 @@ def test_measures_supported_formats_by_their_bytes(image_format):
     with Image.open(BytesIO(b64decode(encoded))) as annotated:
         assert annotated.size == (650, 950)
         assert annotated.format == "PNG"
+
+
+def test_pipeline_response_contains_actual_images_and_parameters():
+    with app.open_resource("static/sample.jpg") as source:
+        original = source.read()
+    response = upload(app.test_client(), BytesIO(original))
+    assert response.status_code == 200
+    result = response.get_json()
+    pipeline = result["pipeline"]
+    image, _ = decode_photo(BytesIO(original))
+    actual = measure_objects(image)
+    images = actual["images"]
+    assert set(pipeline["previews"]) == set(images) - {"measurement"}
+    assert pipeline["original_size_px"] == [image.shape[1], image.shape[0]]
+    assert pipeline["rectified_size_px"] == [901, 1201]
+    assert pipeline["region_size_px"] == [650, 950]
+    assert pipeline["crop_inset_mm"] == 25
+    for parameter in ("otsu_threshold", "min_contour_area_mm2", "min_contour_area_px2"):
+        assert pipeline[parameter] == actual[parameter]
+    assert pipeline["gaussian_kernel"] == list(actual["gaussian_kernel"])
+    assert result["objects"] == actual["objects"]
+
+    for stage, url in pipeline["previews"].items():
+        media_type, encoded = url.split(",", 1)
+        with Image.open(BytesIO(b64decode(encoded))) as preview:
+            if stage == "segmentation":
+                assert media_type == "data:image/png;base64"
+                np.testing.assert_array_equal(np.asarray(preview), images[stage])
+            else:
+                assert media_type == "data:image/jpeg;base64"
+                assert preview.format == "JPEG"
+                assert max(preview.size) <= MAX_PREVIEW_SIDE
 
 
 @pytest.mark.parametrize("image_format", ["JPEG", "HEIF"])
@@ -168,6 +202,7 @@ def test_photo_without_markers_returns_calibration_error():
     assert "Missing calibration marker IDs" in error["message"]
     assert "A4 sheet downloaded from this page" in error["message"]
     assert "objects" not in response.get_json()
+    assert "pipeline" not in response.get_json()
 
 
 def test_missing_photo_returns_a_clear_error():

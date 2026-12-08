@@ -1,3 +1,5 @@
+import { setPipelineResult } from './pipeline.js';
+
 const form = document.querySelector('#measure-form');
 const photoInput = document.querySelector('#photo');
 const measureButton = document.querySelector('#measure-button');
@@ -26,11 +28,18 @@ function setBusy(isBusy) {
     sampleButton.disabled = isBusy;
 }
 
-function clearResults() {
+function clearResults(errorMessage = '') {
     results.hidden = true;
     calibration.hidden = true;
     annotatedPhoto.removeAttribute('src');
     rows.replaceChildren();
+    setPipelineResult(null, { errorMessage });
+}
+
+function showError(message) {
+    clearResults(message);
+    setStatus(message, true);
+    resultsHeading.focus();
 }
 
 function resetMeasurement(message) {
@@ -57,6 +66,7 @@ function renderResults(result, isSample) {
     }
     table.hidden = result.count === 0;
     results.hidden = false;
+    setPipelineResult(result, { isSample });
 
     let message = result.count === 0
         ? 'No objects found. Place separate dark objects in the centre of the sheet.'
@@ -95,8 +105,7 @@ async function measurePhoto(file) {
         const result = await response.json().catch(() => null);
         if (signal.aborted) return;
         if (!response.ok || !result) {
-            setStatus(result?.error?.message ?? 'The server could not process the photo. Try again.', true);
-            resultsHeading.focus();
+            showError(result?.error?.message ?? 'The server could not process the photo. Try again.');
             return;
         }
 
@@ -111,9 +120,7 @@ async function measurePhoto(file) {
         resultsHeading.focus();
     } catch {
         if (signal.aborted) return;
-        clearResults();
-        setStatus('Could not show the measurement. Check that the local app is running and try again.', true);
-        resultsHeading.focus();
+        showError('Could not show the measurement. Check that the local app is running and try again.');
     } finally {
         if (activeRequest === request) {
             activeRequest = undefined;

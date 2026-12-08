@@ -5,73 +5,135 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VisionMeasure</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body>
     <header class="site-header">
-        <div class="container brand">
-            <span class="brand-mark" aria-hidden="true"></span>
-            <span>VisionMeasure</span>
+        <div class="container header-content">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span>VisionMeasure</span>
+            </div>
+            <div class="view-tabs" role="tablist" aria-label="VisionMeasure views">
+                <button type="button" id="measure-tab" role="tab" aria-controls="measure-view" aria-selected="true">Measure</button>
+                <button type="button" id="pipeline-tab" role="tab" aria-controls="pipeline-view" aria-selected="false" tabindex="-1">CV Pipeline</button>
+            </div>
         </div>
     </header>
 
     <main class="container">
-        <div class="intro">
-            <h1>Measure flat objects</h1>
-            <p>Estimate length and width from one photograph.</p>
-        </div>
-        <div class="measure-layout">
-            <section class="panel" aria-labelledby="upload-heading">
-                <h2 id="upload-heading">Prepare a photograph</h2>
-                <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
-                    Download the A4 calibration sheet
-                </a>
-                <ol class="capture-steps">
-                    <li>Print at 100% (Actual size). Check the outer marker corners span 180 × 240 mm.</li>
-                    <li>Keep the sheet flat and place separate dark objects in the centre.</li>
-                    <li>Take a photo in even light with all four markers visible.</li>
-                </ol>
+        <section id="measure-view" role="tabpanel" aria-labelledby="measure-tab">
+            <div class="intro">
+                <h1>Measure flat objects</h1>
+                <p>Estimate length and width from one photograph.</p>
+            </div>
+            <div class="measure-layout">
+                <section class="panel" aria-labelledby="upload-heading">
+                    <h2 id="upload-heading">Prepare a photograph</h2>
+                    <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
+                        Download the A4 calibration sheet
+                    </a>
+                    <ol class="capture-steps">
+                        <li>Print at 100% (Actual size). Check the outer marker corners span 180 × 240 mm.</li>
+                        <li>Keep the sheet flat and place separate dark objects in the centre.</li>
+                        <li>Take a photo in even light with all four markers visible.</li>
+                    </ol>
 
-                <form id="measure-form" action="{{ url_for('measure') }}" method="post" enctype="multipart/form-data">
-                    <label for="photo">Sheet photograph</label>
-                    <input type="file" id="photo" name="image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
-                           aria-describedby="photo-formats" required>
-                    <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. Each unique photo is saved on this computer for testing.</p>
-                    <div class="form-actions">
-                        <button class="primary" type="submit" id="measure-button">Measure photo</button>
-                        <button type="reset">Reset</button>
-                    </div>
-                </form>
-                <button type="button" class="sample-button" id="sample-button"
-                        data-url="{{ url_for('static', filename='sample.jpg') }}">Try synthetic sample</button>
-            </section>
+                    <form id="measure-form" action="{{ url_for('measure') }}" method="post" enctype="multipart/form-data">
+                        <label for="photo">Sheet photograph</label>
+                        <input type="file" id="photo" name="image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+                               aria-describedby="photo-formats" required>
+                        <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. Each unique photo is saved on this computer for testing.</p>
+                        <div class="form-actions">
+                            <button class="primary" type="submit" id="measure-button">Measure photo</button>
+                            <button type="reset">Reset</button>
+                        </div>
+                    </form>
+                    <button type="button" class="sample-button" id="sample-button"
+                            data-url="{{ url_for('static', filename='sample.jpg') }}">Try synthetic sample</button>
+                </section>
 
-            <section class="panel" aria-labelledby="results-heading">
-                <div class="results-header">
-                    <h2 id="results-heading" tabindex="-1">Measurements</h2>
-                    <p class="calibration" id="calibration" hidden></p>
-                </div>
-                <p class="status-message" id="measurement-status" role="status">Choose a photo or try the synthetic sample.</p>
-                <div id="results" hidden>
-                    <dl class="result-summary">
-                        <div><dt>Objects</dt><dd id="object-count"></dd></div>
-                        <div><dt>CV processing</dt><dd id="cv-time"></dd></div>
-                        <div><dt>Upload to results</dt><dd id="browser-time"></dd></div>
-                    </dl>
-                    <div class="result-detail">
-                        <figure>
-                            <img id="annotated-photo" alt="Rectified sheet with measured objects boxed and labelled" width="650" height="950">
-                            <figcaption class="muted" id="result-source"></figcaption>
-                        </figure>
-                        <table id="measurements-table">
-                            <caption>Object dimensions</caption>
-                            <thead><tr><th scope="col">Object</th><th scope="col">Length (mm)</th><th scope="col">Width (mm)</th></tr></thead>
-                            <tbody id="measurement-rows"></tbody>
-                        </table>
+                <section class="panel" aria-labelledby="results-heading">
+                    <div class="results-header">
+                        <h2 id="results-heading" tabindex="-1">Measurements</h2>
+                        <p class="calibration" id="calibration" hidden></p>
                     </div>
-                </div>
-            </section>
-        </div>
+                    <p class="status-message" id="measurement-status" role="status">Choose a photo or try the synthetic sample.</p>
+                    <div id="results" hidden>
+                        <dl class="result-summary">
+                            <div><dt>Objects</dt><dd id="object-count"></dd></div>
+                            <div><dt>CV processing</dt><dd id="cv-time"></dd></div>
+                            <div><dt>Upload to results</dt><dd id="browser-time"></dd></div>
+                        </dl>
+                        <button class="inspect-pipeline" id="inspect-pipeline" type="button">Inspect CV pipeline</button>
+                        <div class="result-detail">
+                            <figure>
+                                <img id="annotated-photo" alt="Rectified sheet with measured objects boxed and labelled" width="650" height="950">
+                                <figcaption class="muted" id="result-source"></figcaption>
+                            </figure>
+                            <table id="measurements-table">
+                                <caption>Object dimensions</caption>
+                                <thead><tr><th scope="col">Object</th><th scope="col">Length (mm)</th><th scope="col">Width (mm)</th></tr></thead>
+                                <tbody id="measurement-rows"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section id="pipeline-view" role="tabpanel" aria-labelledby="pipeline-tab" hidden>
+            <div class="pipeline-overview">
+                <h1>CV Pipeline</h1>
+                <p class="muted" id="pipeline-source" hidden></p>
+            </div>
+            <div class="panel" id="pipeline-empty">
+                <p id="pipeline-status" role="status">Measure a photograph or try the synthetic sample to see its eight stages.</p>
+                <button class="sample-button" id="back-to-measure" type="button">Go to Measure</button>
+            </div>
+
+            <div id="pipeline-content" hidden>
+                <nav class="stage-nav" id="stage-nav" aria-label="Computer vision stages"></nav>
+                <section class="panel" aria-labelledby="stage-title">
+                    <div class="stage-heading">
+                        <h2 id="stage-title" aria-live="polite"></h2>
+                        <div class="stage-controls">
+                            <button id="previous-stage" type="button">Previous</button>
+                            <button id="next-stage" type="button">Next</button>
+                        </div>
+                    </div>
+
+                    <div class="stage-layout">
+                        <div class="stage-images" id="stage-images">
+                            <figure class="stage-frame" id="original-comparison" hidden>
+                                <img id="comparison-image" alt="Original photograph used in this measurement">
+                                <figcaption class="muted">Original photograph</figcaption>
+                            </figure>
+                            <figure class="stage-frame">
+                                <img id="stage-image" alt="">
+                                <figcaption class="muted" id="stage-caption" hidden></figcaption>
+                            </figure>
+                        </div>
+
+                        <div class="stage-notes">
+                            <p id="stage-description"></p>
+                            <dl class="stage-metadata" id="stage-metadata"></dl>
+                            <label class="compare-option" id="compare-option" hidden>
+                                <input type="checkbox" id="compare-toggle"> Show original for comparison
+                            </label>
+                            <div class="worked-example" id="worked-example" hidden>
+                                <h3>Worked conversion</h3>
+                                <p id="worked-object"></p>
+                                <dl id="worked-values">
+                                    <dt>Length</dt><dd id="worked-length"></dd>
+                                    <dt>Width</dt><dd id="worked-width"></dd>
+                                </dl>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </section>
     </main>
 </body>
 </html>

@@ -39,8 +39,10 @@ def detect_reference(image):
     source_points = np.float32([selected_corners[marker_id] for marker_id in REFERENCE_CORNER_INDICES])
     marker_preview = image.copy()
     cv2.aruco.drawDetectedMarkers(marker_preview, marker_corners, marker_ids)
+    # Keep the orange reference dots visible when the browser scales down the preview.
+    guide_radius_px = max(5, round(max(image.shape[:2]) * 0.008))
     for x, y in source_points:
-        cv2.circle(marker_preview, (round(float(x)), round(float(y))), 5, OVERLAY_COLOUR, -1, cv2.LINE_AA)
+        cv2.circle(marker_preview, (round(float(x)), round(float(y))), guide_radius_px, OVERLAY_COLOUR, -1, cv2.LINE_AA)
     return source_points, sorted(detected_ids), marker_preview
 
 
