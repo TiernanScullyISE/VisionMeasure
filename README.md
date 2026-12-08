@@ -24,8 +24,24 @@ Start the app from the repository folder:
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The VisionMeasure home page should appear. Use `Ctrl+C` in the terminal to stop the server.
 
-Run the smoke tests from the same folder:
+Run the automated tests from the same folder:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+## Calibration sheet
+
+Open the [provisional A4 calibration sheet](static/calibration_sheet.pdf). To regenerate it, run this from the repository folder:
+
+```powershell
+.\.venv\Scripts\python.exe make_sheet.py
+```
+
+Print at **100% (Actual size)** on A4 with fit to page turned off. With a ruler, check for **180 mm across** and **240 mm down** between the outermost black marker corners. Keep the sheet flat. Print scaling errors carry through to the estimated dimensions.
+
+### Marker detection and perspective correction
+
+OpenCV reads the black-and-white pattern inside each ArUco marker to identify it and determine its orientation. The code selects one outer corner per marker, in order from the top left clockwise around the sheet. The decoded orientation keeps those corner choices consistent when the photo is rotated. [OpenCV marker detection](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html)
+
+Four non-collinear point pairs define a planar perspective transform (homography). In `vision.py`, these pairs link the observed corners to `(0, 0)`, `(900, 0)`, `(900, 1200)` and `(0, 1200)` in the top-down image, at **5 px/mm**. The output is 901 × 1201 pixels so both endpoints are included. Slicing rows `[125:1075]` and columns `[125:775]` produces a clean measurement region 650 pixels wide and 950 pixels tall. The transform corrects perspective on the sheet plane. Lens distortion and height above the sheet can still affect estimates. [OpenCV geometric image transformations](https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html)
