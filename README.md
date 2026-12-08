@@ -1,6 +1,6 @@
 # VisionMeasure
 
-VisionMeasure is a local web application for estimating the length and width of flat objects from one photograph. The Python pipeline now calibrates an image and measures objects. Photo upload from the responsive home page is in development.
+VisionMeasure is a local web application for estimating the length and width of flat objects from one photograph. Upload a photo of the calibration sheet to see the annotated objects, dimensions and timings.
 
 ## Set up on Windows
 
@@ -22,7 +22,7 @@ Start the app from the repository folder:
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The VisionMeasure home page should appear. Use `Ctrl+C` in the terminal to stop the server.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Select **Try synthetic sample** for a quick laptop demo, or choose your own photograph and select **Measure photo**. Use **Reset** to clear the current result. Press `Ctrl+C` in the terminal to stop the server.
 
 Run the automated tests from the same folder:
 
@@ -40,7 +40,25 @@ Open the [provisional A4 calibration sheet](static/calibration_sheet.pdf). To re
 
 Print at **100% (Actual size)** on A4 with fit to page turned off. With a ruler, check for **180 mm across** and **240 mm down** between the outermost black marker corners. Keep the sheet flat. Print scaling errors carry through to the estimated dimensions.
 
-### Marker detection and perspective correction
+## Photograph and upload
+
+Place separate, flat, dark objects in the centre of the sheet. Use even light and keep all four markers visible. The app accepts JPEG, PNG, WebP and HEIC/HEIF still photos. For multi-picture JPEG and HEIF files, it measures the primary still image. The server limits upload requests to 16 MB and decoded photos to 25 megapixels, corrects the photo orientation and scales the longest side down to 2,000 pixels when needed. [Pillow HEIF plugin](https://pillow-heif.readthedocs.io/en/stable/pillow-plugin.html)
+
+**CV processing** times the pipeline on the server after decoding and before encoding. **Upload to results** times the browser from submission until the annotated image has decoded and the result has rendered. The built-in synthetic sample shows three shapes with known dimensions on a simulated view of the calibration sheet.
+
+The app saves the original bytes of each readable upload in the Git-ignored `local-photos/` folder, including photos that fail calibration. Filenames use the SHA-256 hash of the file contents, so uploading the exact same bytes again uses the existing copy. Reset clears the browser results.
+
+### Phone demo on a private network
+
+Connect the phone and laptop to the same trusted private network. From the repository folder in PowerShell, run:
+
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app run --host 0.0.0.0 --no-debug --no-debugger --no-reload
+```
+
+Run `ipconfig` in a second terminal and find the laptop’s Wi-Fi IPv4 address. Open `http://<laptop-ipv4>:5000` in the phone browser. The Measure page should load. Try the synthetic sample first, then a photo from the phone. If the network isolates devices, use a trusted hotspot or demo on the laptop at `http://127.0.0.1:5000`.
+
+## Marker detection and perspective correction
 
 OpenCV reads the black-and-white pattern inside each ArUco marker to identify it and determine its orientation. The code selects one outer corner per marker, in order from the top left clockwise around the sheet. The decoded orientation keeps those corner choices consistent when the photo is rotated. [OpenCV marker detection](https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html)
 

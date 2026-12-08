@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>VisionMeasure</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script defer src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body>
     <header class="site-header">
@@ -16,13 +17,61 @@
 
     <main class="container">
         <div class="intro">
-            <h1>Measure objects from a photograph</h1>
-            <p>Use a printed calibration sheet to estimate the length and width of flat objects.</p>
+            <h1>Measure flat objects</h1>
+            <p>Estimate length and width from one photograph.</p>
         </div>
-        <section class="status" aria-labelledby="status-heading">
-            <h2 id="status-heading">Local app is running</h2>
-            <p>Photo upload and measurement are in development.</p>
-        </section>
+        <div class="measure-layout">
+            <section class="panel" aria-labelledby="upload-heading">
+                <h2 id="upload-heading">Prepare a photograph</h2>
+                <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
+                    Download the A4 calibration sheet
+                </a>
+                <ol class="capture-steps">
+                    <li>Print at 100% (Actual size). Check the outer marker corners span 180 × 240 mm.</li>
+                    <li>Keep the sheet flat and place separate dark objects in the centre.</li>
+                    <li>Take a photo in even light with all four markers visible.</li>
+                </ol>
+
+                <form id="measure-form" action="{{ url_for('measure') }}" method="post" enctype="multipart/form-data">
+                    <label for="photo">Sheet photograph</label>
+                    <input type="file" id="photo" name="image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+                           aria-describedby="photo-formats" required>
+                    <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. Each unique photo is saved on this computer for testing.</p>
+                    <div class="form-actions">
+                        <button class="primary" type="submit" id="measure-button">Measure photo</button>
+                        <button type="reset">Reset</button>
+                    </div>
+                </form>
+                <button type="button" class="sample-button" id="sample-button"
+                        data-url="{{ url_for('static', filename='sample.jpg') }}">Try synthetic sample</button>
+            </section>
+
+            <section class="panel" aria-labelledby="results-heading">
+                <div class="results-header">
+                    <h2 id="results-heading" tabindex="-1">Measurements</h2>
+                    <p class="calibration" id="calibration" hidden></p>
+                </div>
+                <p class="status-message" id="measurement-status" role="status">Choose a photo or try the synthetic sample.</p>
+                <div id="results" hidden>
+                    <dl class="result-summary">
+                        <div><dt>Objects</dt><dd id="object-count"></dd></div>
+                        <div><dt>CV processing</dt><dd id="cv-time"></dd></div>
+                        <div><dt>Upload to results</dt><dd id="browser-time"></dd></div>
+                    </dl>
+                    <div class="result-detail">
+                        <figure>
+                            <img id="annotated-photo" alt="Rectified sheet with measured objects boxed and labelled" width="650" height="950">
+                            <figcaption class="muted" id="result-source"></figcaption>
+                        </figure>
+                        <table id="measurements-table">
+                            <caption>Object dimensions</caption>
+                            <thead><tr><th scope="col">Object</th><th scope="col">Length (mm)</th><th scope="col">Width (mm)</th></tr></thead>
+                            <tbody id="measurement-rows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
     </main>
 </body>
 </html>
