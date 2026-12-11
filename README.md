@@ -52,14 +52,15 @@ The app saves the original bytes of each readable upload in the Git-ignored `loc
 
 ### Live demo on a private network
 
-Connect the server laptop and the instructor's laptop or phone to the same trusted private network. Run `ipconfig` on the server laptop and find its Wi-Fi IPv4 address. From the repository folder in PowerShell, run:
+For the campus demo, connect your laptop to **UL Guest**. From the repository folder in VS Code PowerShell, run:
 
 ```powershell
-$wifiAddress = Read-Host "Server laptop's Wi-Fi IPv4 address"
-.\.venv\Scripts\python.exe -m flask --app app run --host $wifiAddress --no-debug --no-debugger --no-reload
+.\run-demo.ps1
 ```
 
-On the other device, open `http://<server-wifi-ipv4>:5000`. The Measure page should load. Upload a photo and open **Inspect CV pipeline**. If the venue network isolates devices, use a trusted hotspot and check the laptop's new IPv4 address.
+Ask the lecturer to **join UL Guest on their phone and type the address printed on the `Running on` line**, including `http://` and `:5000`. The script reads your laptop’s current Wi-Fi IPv4 address. Leave the PowerShell terminal open during the demo.
+
+If UL Guest blocks connections between devices, connect both devices to a trusted hotspot and rerun the script. It will print the new address.
 
 ## Marker detection and perspective correction
 
