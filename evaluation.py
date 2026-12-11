@@ -65,8 +65,8 @@ def load_evaluation(path):
     attempts_by_photo = {}
     seen_objects = set()
     seen_detections = set()
-    length_errors = []
-    width_errors = []
+    comparisons = []
+    trial_notes = set()
     with source:
         reader = csv.DictReader(source, strict=True)
         if reader.fieldnames is None:
@@ -84,6 +84,7 @@ def load_evaluation(path):
                 if not photo_id:
                     raise ValueError("Enter a photo ID for every attempt.")
                 attempt = read_attempt(row)
+                trial_notes.add(row["notes"])
                 if attempts_by_photo.setdefault(photo_id, attempt) != attempt:
                     raise ValueError("The attempt details must match on every row for a photo.")
 
@@ -108,8 +109,12 @@ def load_evaluation(path):
                         raise ValueError("Use a unique detected ID and enter both estimates for a matched object.")
                     seen_detections.add(detection_key)
                     length, width = map(nonnegative, estimates)
-                    length_errors.append(abs(length - true_length))
-                    width_errors.append(abs(width - true_width))
+                    comparisons.append({
+                        "photo_id": photo_id, "object_id": row["object_id"],
+                        "ruler": (true_length, true_width), "estimate": (length, width),
+                        "length_error": abs(length - true_length),
+                        "width_error": abs(width - true_width),
+                    })
                 elif any(estimates):
                     raise ValueError("Enter the detected object ID for any estimated dimensions.")
             except ValueError as error:
@@ -121,14 +126,16 @@ def load_evaluation(path):
 
     return {
         "attempts": attempts,
+        "common_note": next(iter(trial_notes)) if len(trial_notes) == 1 else "",
         "calibration_successes": sum(attempt["calibrated"] for attempt in attempts),
         "count_successes": sum(attempt["calibrated"] and attempt["detected_count"] == attempt["expected_count"]
                                for attempt in attempts),
         "tasks_completed": sum(attempt["task_completed"] for attempt in attempts),
         "retake_attempts": sum(attempt["retake_number"] > 0 for attempt in attempts),
-        "matched_objects": len(length_errors),
-        "length_mae_mm": mean(length_errors) if length_errors else None,
-        "width_mae_mm": mean(width_errors) if width_errors else None,
+        "comparisons": comparisons,
+        "matched_objects": len(comparisons),
+        "length_mae_mm": mean(c["length_error"] for c in comparisons) if comparisons else None,
+        "width_mae_mm": mean(c["width_error"] for c in comparisons) if comparisons else None,
         "cv_latency": latency_summary(attempts, "cv_time_ms"),
         "browser_latency": latency_summary(attempts, "browser_time_ms"),
     }

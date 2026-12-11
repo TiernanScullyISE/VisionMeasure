@@ -34,7 +34,7 @@ Run the automated tests from the same folder:
 
 ## Calibration sheet
 
-Open the [provisional A4 calibration sheet](static/calibration_sheet.pdf). To regenerate it, run this from the repository folder:
+Open the [A4 calibration sheet](static/calibration_sheet.pdf). To regenerate it, run this from the repository folder:
 
 ```powershell
 .\.venv\Scripts\python.exe make_sheet.py
@@ -79,4 +79,6 @@ Call `measure_objects(image)` in `vision.py` with a decoded BGR image of the she
 
 ## Evaluation
 
-Record physical trials using the [CSV template](docs/evaluation_template.csv). Save them as `docs/evaluation_results.csv` and reload the app to view the **Evaluation** tab.
+The **Evaluation** tab reads `docs/evaluation_results.csv` on page load. The six recorded photographs include three views of one square coaster. Timings use the first desktop replay of each file in Edge over localhost. The report uses five passes for timing and counts each photograph once for measurement error.
+
+For new trials, use the [CSV template](docs/evaluation_template.csv). Match one detected box to each ruler-checked object and leave unmatched estimates blank. A note shared by every row appears above the results.

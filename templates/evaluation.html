@@ -27,12 +27,36 @@
         {% set total = evaluation.attempts | length %}
         <section class="panel" aria-labelledby="evaluation-summary-heading">
             <h2 id="evaluation-summary-heading">Recorded results</h2>
+            {% if evaluation.common_note %}
+                <p class="status-message">{{ evaluation.common_note }}</p>
+            {% endif %}
             <dl class="result-summary">
                 <div><dt>Calibration success</dt><dd>{{ rate(evaluation.calibration_successes, total) }}</dd></div>
                 <div><dt>Correct object count</dt><dd>{{ rate(evaluation.count_successes, total) }}</dd></div>
                 <div><dt>Tasks completed</dt><dd>{{ rate(evaluation.tasks_completed, total) }}</dd></div>
             </dl>
-            <p class="status-message">{{ total }} capture {{ 'attempt' if total == 1 else 'attempts' }} · {{ evaluation.retake_attempts }} {{ 'retake' if evaluation.retake_attempts == 1 else 'retakes' }} · {{ evaluation.matched_objects }} matched {{ 'object' if evaluation.matched_objects == 1 else 'objects' }}</p>
+            <p class="status-message">{{ total }} recorded attempts · {{ evaluation.retake_attempts }} retakes · {{ evaluation.matched_objects }} matched measurements</p>
+            {% if evaluation.comparisons %}
+            <p class="muted table-scroll-hint">Scroll the table to compare estimates with ruler readings.</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Ruler comparisons">
+                <table class="comparisons">
+                    <caption>Ruler comparison in millimetres</caption>
+                    <thead><tr><th scope="col">Photo</th><th scope="col">Object</th><th scope="col">Ruler</th><th scope="col">Estimate</th><th scope="col">Absolute error</th></tr></thead>
+                    <tbody>
+                        {% for item in evaluation.comparisons %}
+                            <tr>
+                                <th scope="row">{{ item.photo_id }}</th>
+                                <td>{{ item.object_id }}</td>
+                                <td>{{ '%g × %g' | format(*item.ruler) }}</td>
+                                <td>{{ '%.1f × %.1f' | format(*item.estimate) }}</td>
+                                <td>{{ '%.1f / %.1f' | format(item.length_error, item.width_error) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">Each pair shows length first and width second. Only matched objects contribute to the errors.</p>
+            {% endif %}
             <dl class="result-summary evaluation-errors">
                 <div><dt>Mean absolute length error (mm)</dt><dd>{{ number_or_dash(evaluation.length_mae_mm, 2) }}</dd></div>
                 <div><dt>Mean absolute width error (mm)</dt><dd>{{ number_or_dash(evaluation.width_mae_mm, 2) }}</dd></div>

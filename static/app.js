@@ -36,10 +36,17 @@ function clearResults(errorMessage = '') {
     setPipelineResult(null, { errorMessage });
 }
 
+function focusResults() {
+    resultsHeading.focus();
+    if (window.matchMedia('(max-width: 48rem)').matches) {
+        resultsHeading.scrollIntoView({ block: 'start' });
+    }
+}
+
 function showError(message) {
     clearResults(message);
     setStatus(message, true);
-    resultsHeading.focus();
+    focusResults();
 }
 
 function resetMeasurement(message) {
@@ -117,7 +124,7 @@ async function measurePhoto(file) {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (signal.aborted) return;
         browserTime.textContent = `${(performance.now() - startedAt).toFixed(1)} ms`;
-        resultsHeading.focus();
+        focusResults();
     } catch {
         if (signal.aborted) return;
         showError('Could not show the measurement. Check that the local app is running and try again.');

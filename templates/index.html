@@ -25,26 +25,23 @@
     <main class="container">
         <section id="measure-view" role="tabpanel" aria-labelledby="measure-tab">
             <div class="intro">
-                <h1>Measure flat objects</h1>
-                <p>Estimate length and width from one photograph.</p>
+                <div>
+                    <h1>Measure flat objects</h1>
+                    <p>Estimate length and width in millimetres from a single photo.</p>
+                </div>
+                <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
+                    Download A4 calibration sheet
+                </a>
             </div>
             <div class="measure-layout">
                 <section class="panel" aria-labelledby="upload-heading">
-                    <h2 id="upload-heading">Prepare a photograph</h2>
-                    <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
-                        Download the A4 calibration sheet
-                    </a>
-                    <ol class="capture-steps">
-                        <li>Print at 100% (Actual size). Check the outer marker corners span 180 × 240 mm.</li>
-                        <li>Keep the sheet flat and place separate dark objects in the centre.</li>
-                        <li>Take a photo in even light with all four markers visible.</li>
-                    </ol>
-
+                    <h2 id="upload-heading">Your photograph</h2>
+                    <p class="capture-tip">Shoot from above in even light. Keep all four markers visible and leave space around each object.</p>
                     <form id="measure-form" action="{{ url_for('measure') }}" method="post" enctype="multipart/form-data">
-                        <label for="photo">Sheet photograph</label>
+                        <label for="photo">Choose a sheet photo</label>
                         <input type="file" id="photo" name="image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                                aria-describedby="photo-formats" required>
-                        <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. Each unique photo is saved on this computer for testing.</p>
+                        <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. The host laptop saves each unique photo for testing.</p>
                         <div class="form-actions">
                             <button class="primary" type="submit" id="measure-button">Measure photo</button>
                             <button type="reset">Reset</button>
@@ -52,6 +49,14 @@
                     </form>
                     <button type="button" class="sample-button" id="sample-button"
                             data-url="{{ url_for('static', filename='sample.jpg') }}">Try synthetic sample</button>
+                    <details>
+                        <summary>How to prepare the sheet</summary>
+                        <ol class="capture-steps">
+                            <li>Print the A4 sheet at 100% (Actual size).</li>
+                            <li>Check the outer marker corners span 180 × 240 mm.</li>
+                            <li>Place thin, dark objects in the centre of the flat sheet.</li>
+                        </ol>
+                    </details>
                 </section>
 
                 <section class="panel" aria-labelledby="results-heading">
@@ -60,13 +65,17 @@
                         <p class="calibration" id="calibration" hidden></p>
                     </div>
                     <p class="status-message" id="measurement-status" role="status">Choose a photo or try the synthetic sample.</p>
+                    <figure class="sample-preview">
+                        <img src="{{ url_for('static', filename='sample.jpg') }}" alt="Three separate shapes inside four calibration markers">
+                        <figcaption>Synthetic example</figcaption>
+                    </figure>
                     <div id="results" hidden>
                         <dl class="result-summary">
                             <div><dt>Objects</dt><dd id="object-count"></dd></div>
                             <div><dt>CV processing</dt><dd id="cv-time"></dd></div>
                             <div><dt>Upload to results</dt><dd id="browser-time"></dd></div>
                         </dl>
-                        <button class="inspect-pipeline" id="inspect-pipeline" type="button">Inspect CV pipeline</button>
+                        <button class="inspect-pipeline primary" id="inspect-pipeline" type="button">Inspect CV pipeline</button>
                         <div class="result-detail">
                             <figure>
                                 <img id="annotated-photo" alt="Rectified sheet with measured objects boxed and labelled" width="650" height="950">

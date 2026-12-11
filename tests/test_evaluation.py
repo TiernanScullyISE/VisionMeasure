@@ -20,6 +20,7 @@ def synthetic_attempt(photo_id, **overrides):
     return {
         "photo_id": photo_id, "layout": "Synthetic fixture", "viewpoint": "Test",
         "lighting": "Normal", "expected_count": 2, "detected_count": 2,
+        "notes": "Synthetic trial series",
         "calibration_success": "yes", "task_completed": "yes", "retake_number": 0,
         **overrides,
     }
@@ -65,6 +66,7 @@ def test_evaluation_summaries_keep_failures_and_count_each_photo_once(tmp_path, 
     assert summary["tasks_completed"] == 1
     assert summary["retake_attempts"] == 1
     assert summary["matched_objects"] == 2
+    assert [item["object_id"] for item in summary["comparisons"]] == ["A", "B"]
     assert summary["length_mae_mm"] == 1.5
     assert summary["width_mae_mm"] == 0.5
     assert summary["cv_latency"] == {"n": 2, "median": 15, "p95": None}
@@ -76,6 +78,9 @@ def test_evaluation_summaries_keep_failures_and_count_each_photo_once(tmp_path, 
     assert b"2 / 3 (66.7%)" in response.data
     assert b"1 / 3 (33.3%)" in response.data
     assert b"Retake with the marker visible" in response.data
+    assert response.text.count("Synthetic trial series") == 1
+    assert "28.0 × 12.0" in response.text
+    assert "2.0 / 0.0" in response.text
 
 
 def test_latency_percentile_is_available_with_enough_timings(tmp_path):
