@@ -4,10 +4,9 @@ VisionMeasure is a local web application for estimating the length and width of 
 
 ## Set up on Windows
 
-Use Python 3.14. The app was tested with Python 3.14.2. In the VS Code PowerShell terminal, run the following:
+Use Python 3.14. The app was tested with Python 3.14.2. Open the VisionMeasure folder in VS Code and run these commands in a PowerShell terminal at the repository root.
 
 ```powershell
-Set-Location 'C:\Users\User\repos\VisionMeasure'
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
@@ -22,7 +21,7 @@ Start the app from the repository folder:
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Select **Try synthetic sample** for a quick laptop demo, or choose your own photograph and select **Measure photo**. Use **Reset** to clear the current result. Press `Ctrl+C` in the terminal to stop the server.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Select **Try the coaster photo** for a quick laptop demo, or choose your own photograph and select **Measure photo**. Use **Reset** to clear the current result. Press `Ctrl+C` in the terminal to stop the server.
 
 After measuring, select **Inspect CV pipeline**. Choose any of the eight stages or use **Previous** and **Next** to step through them. Compare the original with the rectified or annotated image, then use **Measurement** to see how the first object's actual pixel dimensions were converted to millimetres.
 
@@ -46,7 +45,7 @@ Print at **100% (Actual size)** on A4 with fit to page turned off. With a ruler,
 
 Place separate, flat, dark objects in the centre of the sheet. Use even light and keep all four markers visible. The app accepts JPEG, PNG, WebP and HEIC/HEIF still photos. For multi-picture JPEG and HEIF files, it measures the primary still image. The server limits upload requests to 16 MB and decoded photos to 25 megapixels, corrects the photo orientation and scales the longest side down to 2,000 pixels when needed. [Pillow HEIF plugin](https://pillow-heif.readthedocs.io/en/stable/pillow-plugin.html)
 
-**CV processing** times the pipeline on the server after decoding and before encoding. **Upload to results** times the browser from submission until the annotated image has decoded and the result has rendered. The built-in synthetic sample shows three shapes with known dimensions on a simulated view of the calibration sheet.
+**CV processing** times the pipeline on the server after decoding and before encoding. **Upload to results** times the browser from submission until the annotated image has decoded and the result has rendered. The example uses a real overhead photograph of a 97 × 97 mm coaster. It runs through the same pipeline as a new upload. The generated three-shape scene is a test fixture in `tests/synthetic-sheet.jpg`.
 
 The app saves the original bytes of each readable upload in the Git-ignored `local-photos/` folder, including photos that fail calibration. Filenames use the SHA-256 hash of the file contents, so uploading the exact same bytes again uses the existing copy. Reset clears the browser results.
 

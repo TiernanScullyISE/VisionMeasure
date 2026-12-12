@@ -63,7 +63,7 @@ function renderResults(result, isSample) {
     browserTime.textContent = '…';
     calibration.textContent = `Calibrated · ${result.pixels_per_mm} px/mm`;
     calibration.hidden = result.calibration_status !== 'calibrated';
-    resultSource.textContent = isSample ? 'Synthetic sample' : 'Uploaded photograph';
+    resultSource.textContent = isSample ? 'Coaster example' : 'Uploaded photograph';
 
     for (const object of result.objects) {
         const row = rows.insertRow();
@@ -78,6 +78,7 @@ function renderResults(result, isSample) {
     let message = result.count === 0
         ? 'No objects found. Place separate dark objects in the centre of the sheet.'
         : 'Length and width are the sides of each orange box.';
+    if (isSample) message = 'Compare the orange box with the ruler reading of 97 × 97 mm.';
     if (result.border_touching_count > 0) {
         const count = result.border_touching_count;
         message += count === 1
@@ -95,19 +96,19 @@ async function measurePhoto(file) {
     const isSample = !file;
     clearResults();
     setBusy(true);
-    setStatus(isSample ? 'Loading the synthetic sample…' : 'Measuring the photograph…');
+    setStatus(isSample ? 'Loading the coaster example…' : 'Measuring the photograph…');
 
     try {
         if (isSample) {
-            const sample = await fetch(sampleButton.dataset.url, { signal });
+            const sample = await fetch(sampleButton.querySelector('img').src, { signal });
             if (!sample.ok) throw new Error('Sample could not be loaded');
             file = await sample.blob();
-            setStatus('Measuring the synthetic sample…');
+            setStatus('Measuring the coaster example…');
         }
 
         const startedAt = performance.now();
         const body = new FormData();
-        body.append('image', file, isSample ? 'synthetic-sample.jpg' : file.name);
+        body.append('image', file, isSample ? 'coaster.png' : file.name);
         const response = await fetch(form.action, { method: 'POST', body, signal });
         const result = await response.json().catch(() => null);
         if (signal.aborted) return;
@@ -141,10 +142,10 @@ form.addEventListener('submit', event => {
     measurePhoto(photoInput.files[0]);
 });
 
-form.addEventListener('reset', () => resetMeasurement('Choose a photo or try the synthetic sample.'));
+form.addEventListener('reset', () => resetMeasurement('Choose a photo or try the coaster example.'));
 photoInput.addEventListener('change', () => resetMeasurement(photoInput.files.length
     ? 'Photo selected. Select Measure photo to continue.'
-    : 'Choose a photo or try the synthetic sample.'));
+    : 'Choose a photo or try the coaster example.'));
 sampleButton.addEventListener('click', () => {
     photoInput.value = '';
     measurePhoto();

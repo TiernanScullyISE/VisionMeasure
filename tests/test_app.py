@@ -39,7 +39,7 @@ def test_home_page_loads():
     assert b'/static/style.css"' in response.data
     assert b'/static/app.js"' in response.data
     assert b'id="pipeline-view"' in response.data
-    assert b'Try synthetic sample' in response.data
+    assert b'Try the coaster photo' in response.data
 
 
 def test_home_stylesheet_loads():
@@ -59,7 +59,7 @@ def test_calibration_sheet_can_be_downloaded():
 
 @pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP", "HEIF"])
 def test_measures_supported_formats_by_their_bytes(image_format):
-    with app.open_resource("static/sample.jpg") as source, Image.open(source) as sample:
+    with app.open_resource("tests/synthetic-sheet.jpg") as source, Image.open(source) as sample:
         # Use the same synthetic scene and misleading filename and MIME type in each upload.
         stream = image_bytes(sample, image_format)
     response = upload(app.test_client(), stream)
@@ -84,11 +84,16 @@ def test_measures_supported_formats_by_their_bytes(image_format):
 
 
 def test_pipeline_response_contains_actual_images_and_parameters():
-    with app.open_resource("static/sample.jpg") as source:
-        original = source.read()
-    response = upload(app.test_client(), BytesIO(original))
+    client = app.test_client()
+    sample = client.get("/static/coaster.png")
+    assert sample.status_code == 200
+    assert sample.mimetype == "image/png"
+    original = sample.data
+    response = upload(client, BytesIO(original), "coaster.png", "image/png")
     assert response.status_code == 200
     result = response.get_json()
+    coaster, = result["objects"]
+    assert (coaster["length_mm"], coaster["width_mm"]) == pytest.approx((99.6, 99.4), abs=0.1)
     pipeline = result["pipeline"]
     image, _ = decode_photo(BytesIO(original))
     actual = measure_objects(image)
@@ -132,7 +137,7 @@ def test_corrects_exif_orientation_before_resizing(image_format):
 
 
 def test_measures_a_photo_with_exif_rotation():
-    with app.open_resource("static/sample.jpg") as source, Image.open(source) as sample:
+    with app.open_resource("tests/synthetic-sheet.jpg") as source, Image.open(source) as sample:
         stored = sample.transpose(Image.Transpose.ROTATE_90)
         exif = stored.getexif()
         exif[274] = 6
@@ -144,7 +149,7 @@ def test_measures_a_photo_with_exif_rotation():
 
 
 def test_measures_the_primary_still_in_a_tiled_heic_file():
-    with app.open_resource("static/sample.jpg") as source, Image.open(source) as sample:
+    with app.open_resource("tests/synthetic-sheet.jpg") as source, Image.open(source) as sample:
         cover = Image.new("RGB", (256, 256), "white")
         stream = image_bytes(cover, "HEIF", save_all=True, append_images=[sample], primary_index=1, tile_size=512)
 
@@ -158,7 +163,7 @@ def test_measures_the_primary_still_in_a_tiled_heic_file():
 
 
 def test_measures_the_primary_still_in_a_multipicture_jpeg():
-    with app.open_resource("static/sample.jpg") as source, Image.open(source) as sample:
+    with app.open_resource("tests/synthetic-sheet.jpg") as source, Image.open(source) as sample:
         auxiliary = Image.new("RGB", (250, 300), "grey")
         stream = image_bytes(sample, "MPO", save_all=True, append_images=[auxiliary])
 

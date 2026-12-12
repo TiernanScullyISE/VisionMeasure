@@ -27,7 +27,7 @@
             <div class="intro">
                 <div>
                     <h1>Measure flat objects</h1>
-                    <p>Estimate length and width in millimetres from a single photo.</p>
+                    <p>Estimate length and width in millimetres.</p>
                 </div>
                 <a class="sheet-link" href="{{ url_for('static', filename='calibration_sheet.pdf') }}" download>
                     Download A4 calibration sheet
@@ -36,19 +36,21 @@
             <div class="measure-layout">
                 <section class="panel" aria-labelledby="upload-heading">
                     <h2 id="upload-heading">Your photograph</h2>
-                    <p class="capture-tip">Shoot from above in even light. Keep all four markers visible and leave space around each object.</p>
+                    <p class="capture-tip">Shoot from above in even light. Keep all four markers visible and objects apart.</p>
                     <form id="measure-form" action="{{ url_for('measure') }}" method="post" enctype="multipart/form-data">
-                        <label for="photo">Choose a sheet photo</label>
+                        <label for="photo">Choose a photo</label>
                         <input type="file" id="photo" name="image" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                                aria-describedby="photo-formats" required>
-                        <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF, up to 16 MB and 25 MP. The host laptop saves each unique photo for testing.</p>
+                        <p class="muted" id="photo-formats">JPEG, PNG, WebP or HEIC/HEIF. Up to 16 MB and 25 MP. The laptop saves each photo once for testing.</p>
                         <div class="form-actions">
                             <button class="primary" type="submit" id="measure-button">Measure photo</button>
                             <button type="reset">Reset</button>
                         </div>
                     </form>
-                    <button type="button" class="sample-button" id="sample-button"
-                            data-url="{{ url_for('static', filename='sample.jpg') }}">Try synthetic sample</button>
+                    <button type="button" class="sample-button" id="sample-button">
+                        <img src="{{ url_for('static', filename='coaster.png') }}" alt="" width="44" height="58">
+                        <span>Try the coaster photo<small>Ruler reading of 97 × 97 mm</small></span>
+                    </button>
                     <details>
                         <summary>How to prepare the sheet</summary>
                         <ol class="capture-steps">
@@ -64,10 +66,10 @@
                         <h2 id="results-heading" tabindex="-1">Measurements</h2>
                         <p class="calibration" id="calibration" hidden></p>
                     </div>
-                    <p class="status-message" id="measurement-status" role="status">Choose a photo or try the synthetic sample.</p>
+                    <p class="status-message" id="measurement-status" role="status">Choose a photo or try the coaster example.</p>
                     <figure class="sample-preview">
-                        <img src="{{ url_for('static', filename='sample.jpg') }}" alt="Three separate shapes inside four calibration markers">
-                        <figcaption>Synthetic example</figcaption>
+                        <img src="{{ url_for('static', filename='coaster.png') }}" alt="A square coaster between four markers on the A4 sheet">
+                        <figcaption>Example photograph · Square coaster</figcaption>
                     </figure>
                     <div id="results" hidden>
                         <dl class="result-summary">
@@ -98,11 +100,12 @@
                 <p class="muted" id="pipeline-source" hidden></p>
             </div>
             <div class="panel" id="pipeline-empty">
-                <p id="pipeline-status" role="status">Measure a photograph or try the synthetic sample to see its eight stages.</p>
+                <p id="pipeline-status" role="status">Measure a photograph or try the coaster example to see its eight stages.</p>
                 <button class="sample-button" id="back-to-measure" type="button">Go to Measure</button>
             </div>
 
             <div id="pipeline-content" hidden>
+                <select id="stage-picker" aria-label="Computer vision stage"></select>
                 <nav class="stage-nav" id="stage-nav" aria-label="Computer vision stages"></nav>
                 <section class="panel" aria-labelledby="stage-title">
                     <div class="stage-heading">

@@ -173,6 +173,7 @@ summary {
 }
 
 .sample-preview:has(+ #results:not([hidden])),
+#measure-view:has(#photo:valid) .sample-preview,
 .status-message.error + .sample-preview {
     display: none;
 }
@@ -263,6 +264,24 @@ button:disabled {
     background: white;
 }
 
+#sample-button {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    text-align: left;
+}
+
+#sample-button img {
+    border-radius: 0.25rem;
+    object-fit: cover;
+}
+
+#sample-button small {
+    display: block;
+    color: #455f5b;
+    font-weight: 400;
+}
+
 .muted {
     color: #455f5b;
     font-size: 0.875rem;
@@ -347,6 +366,10 @@ button:disabled {
     margin-top: 0.35rem;
 }
 
+#stage-picker {
+    display: none;
+}
+
 .stage-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -402,6 +425,12 @@ button:disabled {
 
 .stage-images.comparing {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.comparing .stage-frame {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-items: center;
 }
 
 .stage-frame {
@@ -543,6 +572,12 @@ td:first-child {
     margin-top: 0.6rem;
 }
 
+.evaluation-attempts th:first-child {
+    position: sticky;
+    left: 0;
+    background: #edf4f0;
+}
+
 .table-scroll table {
     min-width: 46rem;
 }
@@ -585,6 +620,86 @@ td:first-child {
 
     .table-scroll-hint {
         display: block;
+    }
+
+    .sample-preview {
+        display: none;
+    }
+
+    .stage-nav {
+        display: none;
+    }
+
+    #stage-picker {
+        display: block;
+        width: 100%;
+        margin-bottom: 0.8rem;
+        min-height: 2.9rem;
+        padding-inline: 0.7rem;
+        font: inherit;
+        font-weight: 650;
+        color: #00675d;
+        background: white;
+        border: 1px solid #9ebbb4;
+        border-radius: 0.5rem;
+    }
+
+    .stage-heading {
+        display: block;
+    }
+
+    .stage-controls button {
+        flex: 1;
+    }
+
+    .inspect-pipeline {
+        width: 100%;
+    }
+
+    /* The stage selector and stacked comparison rows repeat these headings. */
+    .stage-heading h2,
+    .comparisons thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .table-scroll .comparisons {
+        min-width: 0;
+    }
+
+    .comparisons tbody tr {
+        display: grid;
+        grid-template-columns: 0.9fr 1.25fr 1fr;
+        border-top: 1px solid #d8e3df;
+        padding-block: 0.6rem;
+        row-gap: 0.25rem;
+    }
+
+    .comparisons tbody :is(th, td) {
+        padding: 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .comparisons td:nth-child(2) {
+        grid-column: span 2;
+        text-align: right;
+        color: #455f5b;
+    }
+
+    .comparisons td[data-label]::before {
+        display: block;
+        content: attr(data-label);
+        color: #455f5b;
+        font-weight: 400;
+        font-size: 0.8rem;
+    }
+
+    .comparisons td:last-child {
+        text-align: right;
     }
 }
 
@@ -638,10 +753,6 @@ td:first-child {
 
     .header-content {
         padding-bottom: 0.6rem;
-    }
-
-    .stage-nav {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .view-tabs button {

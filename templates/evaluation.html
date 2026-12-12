@@ -37,7 +37,6 @@
             </dl>
             <p class="status-message">{{ total }} recorded attempts · {{ evaluation.retake_attempts }} retakes · {{ evaluation.matched_objects }} matched measurements</p>
             {% if evaluation.comparisons %}
-            <p class="muted table-scroll-hint">Scroll the table to compare estimates with ruler readings.</p>
             <div class="table-scroll" tabindex="0" role="region" aria-label="Ruler comparisons">
                 <table class="comparisons">
                     <caption>Ruler comparison in millimetres</caption>
@@ -47,9 +46,9 @@
                             <tr>
                                 <th scope="row">{{ item.photo_id }}</th>
                                 <td>{{ item.object_id }}</td>
-                                <td>{{ '%g × %g' | format(*item.ruler) }}</td>
-                                <td>{{ '%.1f × %.1f' | format(*item.estimate) }}</td>
-                                <td>{{ '%.1f / %.1f' | format(item.length_error, item.width_error) }}</td>
+                                <td data-label="Ruler">{{ '%g × %g' | format(*item.ruler) }}</td>
+                                <td data-label="Estimate">{{ '%.1f × %.1f' | format(*item.estimate) }}</td>
+                                <td data-label="Abs. error">{{ '%.1f / %.1f' | format(item.length_error, item.width_error) }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

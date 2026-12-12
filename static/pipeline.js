@@ -57,6 +57,7 @@ const pipelineStatus = document.querySelector('#pipeline-status');
 const pipelineSource = document.querySelector('#pipeline-source');
 const content = document.querySelector('#pipeline-content');
 const stageNav = document.querySelector('#stage-nav');
+const stagePicker = document.querySelector('#stage-picker');
 const previous = document.querySelector('#previous-stage');
 const next = document.querySelector('#next-stage');
 const stageTitle = document.querySelector('#stage-title');
@@ -118,6 +119,7 @@ const stageButtons = stages.map((stage, index) => {
     button.textContent = `${index + 1}. ${stage.title}`;
     button.addEventListener('click', () => selectStage(index));
     stageNav.append(button);
+    stagePicker.add(new Option(button.textContent, index));
     return button;
 });
 
@@ -127,6 +129,7 @@ function selectStage(index) {
     renderStage();
 }
 
+stagePicker.addEventListener('change', () => selectStage(stagePicker.selectedIndex));
 previous.addEventListener('click', () => selectStage(stageIndex - 1));
 next.addEventListener('click', () => selectStage(stageIndex + 1));
 compareToggle.addEventListener('change', renderComparison);
@@ -143,6 +146,7 @@ function renderComparison() {
 function renderStage() {
     const stage = stages[stageIndex];
     stageTitle.textContent = stage.title;
+    stagePicker.selectedIndex = stageIndex;
     stageCaption.textContent = stage.title;
     stageDescription.textContent = stage.description;
     stageImage.alt = `${stage.title} stage for the current measurement`;
@@ -188,8 +192,8 @@ export function setPipelineResult(result, { isSample = false, errorMessage = '' 
     emptyView.hidden = Boolean(result);
     content.hidden = !result;
     pipelineSource.hidden = !result;
-    pipelineSource.textContent = isSample ? 'Synthetic sample' : 'Uploaded photograph';
-    pipelineStatus.textContent = errorMessage || 'Measure a photograph or try the synthetic sample to see its eight stages.';
+    pipelineSource.textContent = isSample ? 'Coaster example' : 'Uploaded photograph';
+    pipelineStatus.textContent = errorMessage || 'Measure a photograph or try the coaster example to see its eight stages.';
     compareToggle.checked = false;
     comparison.hidden = true;
     comparisonImage.removeAttribute('src');
