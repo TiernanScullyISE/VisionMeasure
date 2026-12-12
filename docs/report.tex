@@ -1,0 +1,193 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{iftex}
+\ifXeTeX
+    \usepackage{fontspec}
+    \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{}
+\fi
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{./}{docs/}}
+
+\title{VisionMeasure\\Planar Measurement from a Single Photograph}
+\author{\IEEEauthorblockN{Tiernan Scully}
+\IEEEauthorblockA{\textit{Immersive Software Engineering}\\
+\textit{University of Limerick}\\
+Limerick, Ireland}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A photograph alone gives no fixed conversion from pixels to millimetres. VisionMeasure uses four printed ArUco markers to rectify the supporting plane, then fits rectangles to the silhouettes of objects on the sheet. A browser displays the intermediate images that produced each estimate. All six phone photographs calibrated. Five yielded one box per target, with mean absolute errors of 6.04~mm in length and 4.06~mm in width across five matched observations. The long-side error for a 97~mm square increased from 2.6~mm near overhead to 10.5~mm in a steep view. A transparent pen fragmented despite successful calibration. Across 30 desktop replays, the median time from upload to visible results was 311.2~ms. Repository \url{https://github.com/TiernanScullyISE/VisionMeasure}
+\end{abstract}
+
+\section{Introduction}
+Suppose a user photographs a coaster to check whether it will fit a holder. A closely framed photograph of a small coaster can occupy as many pixels as a more distant photograph of a larger one. Tilting the camera also changes how much of the image a millimetre occupies at different positions. A reference of known size in the same plane addresses both problems.
+
+VisionMeasure investigates how far a phone photograph and a printed A4 sheet can take this idea. The application estimates the sides of an enclosing rectangle for each separate object. It also exposes the evidence behind the numbers. For example, an implausible length may come from a shadow attached to the silhouette even when all reference points were detected correctly. Showing each intermediate image makes that distinction visible during a live demonstration.
+
+\section{Related Commercial Approaches}
+KEYENCE's IM-X optical comparator places parts on a measurement stage. It can locate parts in different orientations and provides lighting options to improve contrast~\cite{keyence}. These controls address two sources of variation in handheld photography. A paper sheet is portable, but its flatness and illumination depend on the person capturing the scene.
+
+Cognex's In-Sight EasyBuilder example for a rectangular component first locates a reference pattern. Edge tools then measure the width and height in selected regions~\cite{cognex}. VisionMeasure also separates locating a reference from finding object boundaries. Its landmarks sit on the sheet, so the object needs no known pattern. The trade-off is that a global threshold must distinguish the entire outline from the surrounding paper. A missing section of that outline can change which object the system appears to measure.
+
+\section{Theoretical Background}
+\subsection{Identifying Physical Reference Points}
+An ArUco marker contains a binary grid inside a black border. The detector looks for quadrilateral candidates, normalises their perspective and reads the grid. Comparison with a dictionary of known patterns identifies the marker and its orientation~\cite{aruco}. This gives each corner a consistent identity even if the image rotates. Using image position alone to identify the top-left marker would be ambiguous in an upside-down photograph.
+
+In this project the four markers have distinct identifiers. One outer corner from each defines a rectangle with known physical dimensions. Marker centres would give a smaller rectangle. Using their coordinates with the outer-corner dimensions would introduce a systematic scale error.
+
+\subsection{Recovering the Sheet Plane}
+A planar homography relates points in two projective views of the same plane~\cite{homogeneous,transforms}. Let $(x,y)$ denote a point in the photograph. For a matrix $H$ with rows $h_1,h_2,h_3$ and a homogeneous point $p=(x,y,1)^T$, the rectified coordinates are
+\begin{equation}
+ u=\frac{h_1p}{h_3p}, \qquad v=\frac{h_2p}{h_3p}.
+\end{equation}
+The common denominator allows image scale to vary with position. Multiplying every element of $H$ by the same non-zero constant leaves both ratios unchanged. The nine entries therefore encode eight independent parameters. Each source and destination point pair supplies two equations. Four pairs, with no three points on one line in either view, determine the mapping.
+
+A document scanner uses the same principle to straighten a photographed page. Here the destination rectangle also sets the metric scale. The warp samples the source at the location corresponding to each output pixel, interpolating between neighbouring source samples. A steep view can compress a long strip of paper into very few source pixels. Resampling that strip cannot recover missing detail. Points on a raised surface also lie outside the plane used to compute $H$.
+
+\subsection{Smoothing and Foreground Segmentation}
+Greyscale conversion combines the colour channels into one brightness value at each pixel. This simplifies the separation of dark objects from a light sheet, but two distinct colours of similar brightness may then be indistinguishable. A Gaussian filter replaces each intensity by a weighted average over its neighbourhood. The weights fall with distance from the centre and sum to one, so a uniform patch keeps its brightness~\cite{filtering}. Smoothing reduces isolated fluctuations. Too wide a kernel can erase a narrow feature or shift a boundary.
+
+Otsu's method considers each possible split $t$ of the greyscale histogram. Let $w_0,w_1$ be the fractions of pixels on either side of the split and let $\sigma_0^2,\sigma_1^2$ be the corresponding intensity variances. It chooses the threshold that minimises the weighted spread within the two classes~\cite{threshold},
+\begin{equation}
+ J(t)=w_0(t)\sigma_0^2(t)+w_1(t)\sigma_1^2(t).
+\end{equation}
+This favours two groups whose members have similar brightness. A single split can isolate dark print on a uniformly lit document, for example. It cannot reliably separate a transparent barrel from paper showing through it. Inverting the binary output gives white foreground for pixels at or below the selected threshold. The threshold is recomputed for each image.
+
+\subsection{From a Boundary to Two Dimensions}
+An external contour follows the outside boundary of a foreground region. Ignoring internal boundaries keeps a washer's central hole from becoming a second object. Conversely, two touching silhouettes can form a single region.
+
+An axis-aligned bounding box around a rotated square grows as the square turns towards a diagonal. A minimum-area enclosing rectangle may rotate. For a candidate orientation, projecting the boundary onto two perpendicular axes gives two ranges. Their product is the enclosing area. The minimum-area orientation yields the two sides used for measurement~\cite{shape}. These extents are also useful for estimating the orientation of parts during inspection. Near-circular boundaries admit several similar fits, so a small boundary change can rotate the box substantially.
+
+\section{Implementation and Design}
+\subsection{Calibration and Units}
+The browser sends one photo to a local Flask server. In \texttt{app.py}, \texttt{decode\_photo()} checks the format, applies orientation and limits the longest side to 2,000 pixels before converting to OpenCV's BGR channel order. This bounds the work of marker detection on high-resolution phone images. The server stores each distinct readable original once, using a hash of the uploaded bytes.
+
+The sheet generator and \texttt{vision.py} share a single geometry definition. The 20~mm markers use the 4-by-4, 50-entry dictionary. In clockwise order from the top left, \texttt{detect\_reference()} selects corner indices 0, 1, 2 and 3 of markers 0, 1, 2 and 3 respectively. Missing or duplicate required IDs stop measurement. \texttt{rectify\_plane()} rejects crossed, reversed or nearly collapsed quadrilaterals before estimating the homography with \texttt{getPerspectiveTransform} and applying \texttt{warpPerspective}.
+
+The outer corners span $180\times240$~mm. Choosing 5~pixels/mm maps these distances to 900 and 1,200 pixel intervals. Including both endpoints requires $901\times1201$ pixels. The scale sets the sampling grid. It does not imply 0.2~mm physical accuracy. A 25~mm inset removes the markers and leaves a 5~mm margin beyond their inner edges. The half-open crop covers $650\times950$ pixels, corresponding to $130\times190$~mm.
+
+\begin{figure*}[!t]
+\centering
+\newcommand{\stagephoto}[2]{\begin{minipage}{0.235\textwidth}\centering
+\includegraphics[height=0.181\textheight,width=\linewidth,keepaspectratio]{figures/square-#1}\\[-1pt]
+{\footnotesize #2}\end{minipage}}
+\stagephoto{original.jpg}{1. Original}\hfill
+\stagephoto{marker_detection.jpg}{2. Marker detection}\hfill
+\stagephoto{perspective_correction.jpg}{3. Perspective correction}\hfill
+\stagephoto{greyscale.jpg}{4. Greyscale}\\[6pt]
+\stagephoto{filtering.jpg}{5. Filtering}\hfill
+\stagephoto{segmentation.png}{6. Segmentation}\hfill
+\stagephoto{contours.jpg}{7. Contours}\hfill
+\stagephoto{measurement.jpg}{8. Measurement}
+\caption{One overhead photograph throughout the pipeline. The orange dots locate the reference points, and the orange crop excludes the markers. Interior gaps in the mask leave the outer contour intact. The fitted rectangle measures 99.6 × 99.4~mm.}
+\label{fig:stages}
+\end{figure*}
+
+\subsection{Segmentation and Measurement}
+The function \texttt{measure\_objects()} converts the crop to greyscale, applies a $5\times5$ Gaussian filter and runs inverted Otsu thresholding. The kernel spans approximately 1~mm at the chosen scale. This small neighbourhood smooths fine texture while retaining the broad silhouette. Cropping before thresholding keeps the dark marker pixels out of the histogram.
+
+The function \texttt{findContours} retrieves only external boundaries. A minimum contour area of 10~mm$^2$ excludes small specks. Area scales with the square of the linear scale, giving $10\times5^2=250$~px$^2$. A region touching the crop edge may be incomplete, so the application outlines it in orange in the contour view and withholds its dimensions. It draws accepted contours in green and assigns their identifiers in order of their topmost and then leftmost boundary points.
+
+For each accepted contour, \texttt{minAreaRect} supplies the rectangle and \texttt{boxPoints} supplies its vertices for annotation. The longer side is reported first. For example, the longer edge in Fig.~\ref{fig:stages} spans approximately 497.98 pixels. Dividing by 5~pixels/mm gives 99.6~mm to one decimal place. The code retains full precision until display. Previews come from the same execution, with annotations drawn on copies to keep coloured guides out of subsequent calculations.
+
+\section{Testing Methodology and Results}
+\subsection{Controlled Checks}
+The automated suite exercises sheet geometry, projective distortion, rotated images, known-size shapes, a blank scene, small regions, a washer and crop-edge exclusion. Web tests cover image orientation, file validation, upload limits and the returned stage images. All 44 tests passed. A generated rectangle with known sides of 42 and 20~mm produced 42.1 and 20.1~mm in the synthetic sample. This checks the calculation under controlled conditions. A generated image cannot test print scaling, reflections or physical thickness.
+
+\subsection{Physical Protocol}
+Six iPhone photographs used the printed sheet. A ruler with 1~mm divisions supplied reference dimensions for three objects. The square coaster measured $97\times97$~mm. Its original near-overhead photograph and two additional tilted photographs test the same reference under different viewing conditions. The round coaster measured 107~mm across, so both sides of its fitted box were compared with the diameter. The remote measured $158\times38$~mm. A separate photograph of a clear pen and its cap tested a difficult silhouette.
+
+The viewpoint labels describe the photographs qualitatively. The camera angles were not measured, and the position, orientation and illumination of the coaster varied. There is one observation per view. This comparison illustrates behaviour in these scenes and cannot isolate a causal effect of camera angle.
+
+\begin{table}[!ht]
+\centering
+\caption{Ruler comparisons in millimetres. Each pair gives the longer side first. Errors are absolute differences.}
+\label{tab:physical}
+\begin{tabular}{@{}lrrr@{}}
+\hline
+Object or view & Reference & Estimate & Error \\
+\hline
+Square, overhead & 97 × 97 & 99.6 × 99.4 & 2.6 / 2.4 \\
+Square, slight tilt & 97 × 97 & 100.6 × 99.5 & 3.6 / 2.5 \\
+Square, steep tilt & 97 × 97 & 107.5 × 103.4 & 10.5 / 6.4 \\
+Round coaster & 107 × 107 & 101.5 × 99.6 & 5.5 / 7.4 \\
+Remote & 158 × 38 & 166.0 × 39.6 & 8.0 / 1.6 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Measurement Error and Failure Analysis}
+All six photographs supplied the four required markers. Five yielded one box per target. For those five observations, Table~\ref{tab:physical} compares the displayed estimates with the ruler readings. For each side, the mean absolute error is the sum of the five absolute differences divided by five. The long-side differences sum to 30.2~mm, giving 6.04~mm. The short-side differences sum to 20.3~mm, giving 4.06~mm. These means weight the square coaster three times. Their decimal places describe the arithmetic on displayed values and exceed the ruler's resolution.
+
+The square's long-side error rose from 2.6~mm overhead to 3.6~mm at a slight tilt and 10.5~mm in the steep view. In that last view a dark side is visible along the rectified edge (Fig.~\ref{fig:failure}). The fitted rectangle encloses that side as well as the top face. The remote also extends above the sheet, which can enlarge its projection. The round coaster gave smaller estimates than the reference along both axes. The two sides of its fitted rectangle differed by 1.9~mm. These opposite error directions give little support for correcting every estimate with one constant offset.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.319\linewidth]{figures/steep-measurement.jpg}\hfill
+\includegraphics[width=.319\linewidth]{figures/pen-segmentation.png}\hfill
+\includegraphics[width=.319\linewidth]{figures/pen-measurement.jpg}
+\caption{Left, the steep view includes a visible coaster side. Centre, the transparent barrel disappears into the background. Right, the resulting boxes enclose three pen fragments and the cap.}
+\label{fig:failure}
+\end{figure}
+
+The pen image produced four detections for two objects. The barrel transmitted enough of the sheet's brightness to interrupt the foreground. The three fragments and the cap survived the area filter. This trial counts as a failed measurement task. It remains in the calibration, count and timing results. There is no single box to compare with the whole pen, so the trial contributes no dimensional error.
+
+\subsection{UX Performance}
+The developer walkthrough used Safari on an iPhone over Wi-Fi. Both additional angled photographs uploaded on the first attempt without a retake. A completed measurement task required a separate result for each intended target. This criterion distinguishes a successful upload from a usable measurement. A marker-free image and an unreadable file were also tested in the desktop browser. Both produced guidance and cleared the measurements. The next valid upload succeeded in each case.
+
+The server timed the vision pipeline after decoding and before preview encoding. The browser timed submission through display of the annotated result. In one phone trial with the near-overhead square coaster image, the app displayed 20.6~ms for CV processing and 785.0~ms from upload to results. This single observation cannot establish typical phone latency.
+
+For a repeatable desktop test, Microsoft Edge on the host laptop replayed all six saved files in the same order for five passes over localhost. All 30 requests displayed results. Table~\ref{tab:timing} summarises these desktop runs separately.
+
+\begin{table}[!ht]
+\centering
+\caption{Desktop replay latency in milliseconds across 30 runs}
+\label{tab:timing}
+\begin{tabular}{@{}lrrrr@{}}
+\hline
+Interval & Minimum & Median & 95th percentile & Maximum\\
+\hline
+CV processing & 20.5 & 24.2 & 33.1 & 37.4\\
+Upload to results & 254.3 & 311.2 & 417.8 & 2188.1\\
+\hline
+\end{tabular}
+\end{table}
+
+The median browser time was roughly thirteen times the median pipeline time. The browser interval also includes file handling, preview preparation, transfer and rendering. The slowest response took about 2.19~s while the corresponding CV stage took 23.0~ms. The recorded intervals cannot identify the cause of the delay. Table~\ref{tab:timing} retains this observation and uses linear interpolation between ordered samples for the 95th percentile. The Evaluation tab shows the first pass only, so repeated requests do not multiply the number of physical observations.
+
+\section{Limitations and Conclusion}
+The printed reference makes a single-view estimate possible when the boundary is distinct and close to the paper. A near-overhead capture gave the smallest long-side error for the square coaster. The steep view and transparent pen show two different failure modes. In one, a valid silhouette includes extra physical surfaces. In the other, the silhouette breaks apart before a rectangle can be fitted. The explorer makes both visible even when all four markers are present.
+
+Print scaling, lens distortion, shadows and object height remain sources of error. The small sample and single-operator walkthrough limit generalisation. A useful next experiment would hold illumination and object position fixed while varying camera tilt in measured increments, with repeated captures at each angle. The present results support approximate measurements of thin, well-separated objects with clear boundaries.
+
+
+\begin{thebibliography}{8}
+\bibitem{keyence} KEYENCE, ``Optical Comparator (Profile Projector).'' \url{https://www.keyence.com/products/measure-sys/image-measure/}.
+\bibitem{cognex} Cognex, \href{https://docs.cognex.com/isvs_2610/web/EN/InSight_EZ/Content/Topics/EZB/ezb-ui-inspect-math-tool-example-cases.htm?TocPath=User+Interface%7CApplication+Steps%7CInspect%7CMath+and+Logic+Tools%7CMath%7C_____1}{``In-Sight EasyBuilder Example Cases.''}
+\bibitem{aruco} OpenCV, ``Detection of ArUco Markers.'' \url{https://docs.opencv.org/4.x/d5/dae/tutorial_aruco_detection.html}.
+\bibitem{homogeneous} A. Torralba, P. Isola, and W. T. Freeman, ``Representing Images and Geometry,'' in \textit{Foundations of Computer Vision}. \url{https://visionbook.mit.edu/homogeneous_coordinates.html}.
+\bibitem{transforms} OpenCV, ``Geometric Image Transformations.'' \url{https://docs.opencv.org/4.x/da/d54/group__imgproc__transform.html}.
+\bibitem{filtering} A. Torralba, P. Isola, and W. T. Freeman, ``Linear Image Filtering,'' in \textit{Foundations of Computer Vision}. \url{https://visionbook.mit.edu/linear_image_filtering.html}.
+\bibitem{threshold} OpenCV, ``Image Thresholding.'' \url{https://docs.opencv.org/4.x/d7/d4d/tutorial_py_thresholding.html}.
+\bibitem{shape} OpenCV, ``Structural Analysis and Shape Descriptors.'' \url{https://docs.opencv.org/4.x/d3/dc0/group__imgproc__shape.html}.
+\end{thebibliography}
+
+\onecolumn
+\section*{Supplementary Diagrams}
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.93\textwidth,height=0.78\textheight,keepaspectratio]{system-architecture.pdf}
+    \caption{VisionMeasure system architecture and its local data paths.}
+\end{figure}
+
+\clearpage
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\textwidth,height=0.84\textheight,keepaspectratio]{cv-pipeline.pdf}
+    \caption{The eight computer vision stages presented in the explorer.}
+\end{figure}
+\end{document}
